@@ -1,3 +1,4 @@
+# [WIP]
 # Opinionated Development Template for Agentic Coding Assistants
 
 ## Vision
