@@ -1,25 +1,52 @@
-# [WIP]
-# Opinionated Development Template for Agentic Coding Assistants
+# Forge — Spec-Driven Development for Agentic Coding
 
-## Vision
+## Philosophy
 
-Create an opinionated template that can be used by agentic coding assistants, minimizing errors by providing very specific guidelines for a predefined set of technologies, architecture, and good practices.
+> "Converge on what to do, then do it. Everything else is ceremony."
 
-The template leverages BDD / PBT testing strategies, well-defined domains (domain-driven / hexagonal architecture), a strong set of static checks, and a strict development process to provide clear signals to coding agents — allowing them to self-correct and reduce the level of human oversight.
+A deterministic, spec-driven development system powered by AI agents. Forge is both an **opinionated stack** (technologies and architectural patterns chosen to maximize agent reliability) and an **orchestrator** (a three-phase workflow that drives agents from plan to merged code with quality gates at every step). Each step has explicit gates, nothing advances until checks pass, and the architecture is designed so that agents get instant, automated feedback at every layer.
 
-The architecture is deliberately designed so that its most important constraints are **structural** — expressible as file locations, import paths, and export shapes — rather than semantic. This makes the rules enforceable by the TypeScript compiler and ESLint at edit-time, giving agents immediate feedback without relying on runtime checks or human review.
+Forge has two complementary halves:
+
+- **The Stack** — an opinionated set of technologies, architectural patterns, and static analysis rules chosen specifically to maximize agent reliability and minimize human oversight.
+- **The Orchestrator** — a three-phase workflow (Plan → Execute → Verify) with quality gates, fresh-context execution, and full test coverage that drives agents through the entire development lifecycle.
+
+Together they form a closed loop: the stack provides the signals, the orchestrator enforces the discipline.
+
+### References
+
+- [SPARC Methodology](https://gitlab.agodadev.io/lstern/claude-sparc) (original inspiration)
+- [Get Shit Done (GSD)](https://github.com/glittercowboy/get-shit-done)
 
 ---
 
-## Architecture: Modulith
+## High-Level Flow
 
-One deployable application, but internally **strictly modular**: clear boundaries, limited dependencies, "ports/adapters" style. Modules can evolve independently _inside_ the codebase.
+```
+PLAN      →  Iterative loop until user approves
+EXECUTE   →  Per task, fresh context, TDD cycle
+VERIFY    →  Cross-cutting validation, UAT, MR
+```
+
+---
+
+## Part I: The Stack
+
+The architecture and technology choices are not incidental — they are load-bearing. Every decision is made to give AI agents **structural, deterministic feedback** at edit-time, reducing reliance on runtime checks or human review.
+
+### Design Principle: Structural Constraints over Semantic Rules
+
+The architecture is designed so that every important constraint can be expressed as a **file-location rule** or an **import-path rule**. ESLint with typescript-eslint can enforce structural conventions at edit-time through the LSP, giving agents the same instant feedback that more complex semantic analysis would provide.
+
+The trade-off is explicit: we give up the ability to write rules like "every class implementing interface X must have method Y" (which would require Roslyn-level semantic analysis). In exchange, we design the architecture so that equivalent guarantees come from the file system itself: "every module must have a `routes.ts` that default-exports a `RouteRegistrar`."
+
+### Architecture: Modulith
+
+One deployable application, but internally **strictly modular**: clear boundaries, limited dependencies, ports/adapters style. Modules can evolve independently _inside_ the codebase.
 
 Module isolation is enforced through **directory conventions and import rules**, not framework abstractions. Every architectural boundary maps to a file-system boundary that ESLint can police.
 
----
-
-## Core Stack
+### Core Stack
 
 | Layer | Technology |
 |---|---|
@@ -38,11 +65,9 @@ Module isolation is enforced through **directory conventions and import rules**,
 | Source Control / Project Mgmt | GitHub (tickets, discussions) |
 | Containerization | Docker |
 
----
+### Technology Rationale
 
-## Technology Rationale
-
-### Why TypeScript (Full Stack)
+#### Why TypeScript (Full Stack)
 
 - **Highest LLM generation quality among typed languages.** Scaling-law research shows TypeScript achieves near-Python benchmark performance (~81%) while providing real type safety — a combination no other typed language matches.
 - **One language across the entire stack.** Frontend and backend share types, validation schemas, and domain models with zero translation layer. Agents never context-switch between language ecosystems.
@@ -50,27 +75,7 @@ Module isolation is enforced through **directory conventions and import rules**,
 - **Favorable scaling trajectory.** Unlike compiled languages whose LLM performance plateaus early, TypeScript continues to benefit aggressively from larger models and more training data — the gap will widen in our favor with each model generation.
 - **Architecture enforcement by design.** By encoding architectural rules as file-location conventions and import-path constraints, the type system and ESLint enforce module boundaries at edit-time — no custom compiler plugins required.
 
-### Why Fastify
-
-- **Plugin system is the module system.** Fastify's encapsulated plugin architecture maps directly to modulith boundaries. Plugins can't see each other's internal registrations unless explicitly shared — module isolation is a framework feature, not a convention to enforce.
-- **First-class TypeScript support.** Full type inference for routes, request/reply schemas, and plugin decorations. Agents get type errors at edit-time when handler signatures don't match route schemas.
-- **Schema-based validation with Zod.** Via `fastify-type-provider-zod`, request/response validation and TypeScript types derive from the same Zod schema — single source of truth, zero drift between runtime validation and compile-time types.
-- **High representation in training data.** Second most popular server framework in the Node.js/Bun ecosystem, well-documented, with patterns agents generate reliably.
-
-### Why Vue.js
-
-- Plays well with AI — less hidden context/state.
-- More focused ecosystem compared with React, helping LLMs align on conventions.
-
-### Why Vuetify
-
-- Mature, widely-used Vue UI framework with consistent component behaviour and styling.
-- Strong official documentation and large real-world usage footprint — AI agents are less likely to invent APIs and more likely to generate working code patterns.
-- Opinionated but coherent Material Design system (great for speed and UX consistency).
-- Built-in theming for quick alignment of colours/typography without designing every component from scratch.
-- _Choosing pragmatism over uniqueness._
-
-### Why Bun
+#### Why Bun
 
 - **Anthropic-backed, long-term stability.** Bun was acquired by Anthropic in December 2025. Claude Code ships as a Bun executable — if Bun breaks, Claude Code breaks. This gives Bun stronger long-term backing than most open-source runtimes.
 - **Native TypeScript execution.** No transpilation step, no `ts-node`, no build config. Write `.ts`, run it. One less tool for agents to misconfigure.
@@ -80,23 +85,33 @@ Module isolation is enforced through **directory conventions and import rules**,
 
 **Important convention:** Write Node.js-compatible code. Do not use Bun-native APIs (`Bun.serve()`, `Bun.file()`, etc.). This keeps the codebase portable and ensures agents — whose training data is overwhelmingly Node.js — generate correct code by default. Bun is the runtime; the Node.js API is the interface.
 
+#### Why Fastify
+
+- **Plugin system is the module system.** Fastify's encapsulated plugin architecture maps directly to modulith boundaries. Plugins can't see each other's internal registrations unless explicitly shared — module isolation is a framework feature, not a convention to enforce.
+- **First-class TypeScript support.** Full type inference for routes, request/reply schemas, and plugin decorations. Agents get type errors at edit-time when handler signatures don't match route schemas.
+- **Schema-based validation with Zod.** Via `fastify-type-provider-zod`, request/response validation and TypeScript types derive from the same Zod schema — single source of truth, zero drift between runtime validation and compile-time types.
+- **High representation in training data.** Second most popular server framework in the Node.js/Bun ecosystem, well-documented, with patterns agents generate reliably.
+
+#### Why Vue.js + Vuetify
+
+- Vue plays well with AI — less hidden context/state. More focused ecosystem compared with React, helping LLMs align on conventions.
+- Vuetify is mature and widely-used with consistent component behaviour and styling. Strong official documentation and large real-world usage footprint — AI agents are less likely to invent APIs and more likely to generate working code patterns.
+- Opinionated but coherent Material Design system (great for speed and UX consistency). Built-in theming for quick alignment of colours/typography without designing every component from scratch.
+- _Choosing pragmatism over uniqueness._
+
 ---
 
-## Dependency Injection
+### Dependency Injection
 
-### Backend — awilix
-
-Use **awilix** for lightweight, convention-based dependency injection.
-
-**Why awilix?**
+#### Backend — awilix
 
 awilix provides the two things the modulith needs without introducing framework-level abstractions:
 
-- **Auto-scanning and convention-based registration.** Agents can't forget to register a new service — awilix discovers and registers implementations by directory convention. This is the TypeScript equivalent of Scrutor's assembly scanning.
+- **Auto-scanning and convention-based registration.** Agents can't forget to register a new service — awilix discovers and registers implementations by directory convention.
 - **No decorators required.** awilix supports both class and function-based injection using pure constructor/parameter signatures. No experimental decorator syntax that agents may misapply.
-- **Stays within standard idioms.** No separate container API to learn. Registration is explicit, resolution is transparent, and the whole thing is a plain JavaScript object under the hood.
+- **Stays within standard idioms.** No separate container API to learn. Registration is explicit, resolution is transparent.
 
-**Module boundary pattern:** each module exposes a single `registerModule(container)` function that scans its own directory and registers its services. The composition root in `app.ts` calls each module's registration function explicitly. This is the structural equivalent of .NET's `IServiceCollection.Add{ModuleName}()` pattern.
+**Module boundary pattern:** each module exposes a single `registerModule(container)` function that scans its own directory and registers its services. The composition root in `app.ts` calls each module's registration function explicitly.
 
 ```typescript
 // modules/orders/container.ts
@@ -112,23 +127,21 @@ registerOrdersModule(container);
 registerPaymentsModule(container);
 ```
 
-### Frontend — No DI Library (use Vue's `provide` / `inject`)
+#### Frontend — Vue's `provide` / `inject`
 
-Vue's built-in **`provide` / `inject`** is sufficient. Adding a DI framework on top would fight the framework rather than work with it.
-
-How it maps to the architecture:
+Vue's built-in `provide` / `inject` is sufficient. Adding a DI framework on top would fight the framework rather than work with it.
 
 - **App-level `provide`** for cross-cutting concerns (API clients, auth, feature flags). Registered once at the app root or per-module plugin.
 - **`inject` in composables and components** to consume dependencies — keeping components as black boxes that receive what they need through explicit seams.
 - **Props and events** remain the primary interface for component-to-component communication.
 
-This keeps the black-box testing model clean: in component tests, you `provide` mocks/stubs at the test wrapper level and the component under test doesn't know the difference. No library needed, no special test utilities — just Vue's own API.
+This keeps the black-box testing model clean: in component tests, you `provide` mocks/stubs at the test wrapper level and the component under test doesn't know the difference.
 
 ---
 
-## API & Page Serving
+### API & Page Serving
 
-### Single-Origin SPA served by Fastify
+#### Single-Origin SPA served by Fastify
 
 The Fastify application serves everything — it's both the API and the static file host for the Vite-built Vue SPA. One process, one port, one deployment.
 
@@ -136,31 +149,13 @@ The Fastify application serves everything — it's both the API and the static f
 
 **Production:** `vite build` outputs static files → Fastify serves them via `@fastify/static` + SPA fallback → single process, single port, no CORS.
 
-**Why not fully decoupled (separate SPA hosting)?**
+**Why not fully decoupled (separate SPA hosting)?** A separate static host sounds clean in theory but works against the architecture: two things to deploy (breaks the "single deployable" principle), CORS configuration becomes an agent trap, two dev servers to coordinate, and infrastructure divergence between dev and production that agents can't reason about.
 
-A separate static host (CDN, Nginx, etc.) sounds clean in theory but works against the architecture:
+**Why not SSR / Nuxt?** Nuxt adds a second server runtime alongside Fastify — two server processes to deploy, coordinate, and health-check. It contradicts the single-deployment philosophy. If SEO is eventually needed, build-time pre-rendering is the simpler escape hatch.
 
-- Two things to deploy instead of one — breaks the modulith "single deployable" principle.
-- CORS configuration becomes an agent trap (easy to misconfigure, silently breaks in production but works in dev).
-- Two dev servers to coordinate — more surface area for agents to get wrong.
-- Infrastructure divergence — dev vs. production behave differently, which agents can't reason about.
+#### Endpoints — Fastify Plugins as Modules
 
-**Why not SSR / Nuxt?**
-
-Nuxt adds a second server runtime and framework alongside Fastify. That's two server processes to deploy, coordinate, and health-check. It contradicts the single-deployment philosophy and doubles the infrastructure surface agents need to understand. If SEO is eventually needed for specific pages, build-time pre-rendering is the simpler escape hatch.
-
-### Endpoints — Fastify Plugins as Modules
-
-Each modulith module registers its routes as an encapsulated **Fastify plugin**, mapping 1:1 to the module boundary.
-
-**Why Fastify plugins over flat route files?**
-
-- **Encapsulation is automatic.** Fastify plugins create isolated scopes — decorations, hooks, and services registered inside a plugin are invisible to other plugins. Module isolation comes from the framework, not from discipline.
-- **Auto-discovery via convention.** Using `@fastify/autoload`, plugins in designated directories are registered automatically. Agents can't forget to wire up a new module.
-- **One pattern per module, zero wiring.** Each module declares its routes, its prefix, and its handlers in a self-contained plugin. The app root stays clean — one `autoload` call, done.
-- **Schema-driven validation with Zod.** Each route declares its request/response schema as Zod objects. Validation happens automatically, TypeScript types are inferred from the schema, and agents get compile errors when the handler return type doesn't match the declared response.
-
-**Module endpoint pattern:**
+Each modulith module registers its routes as an encapsulated Fastify plugin, mapping 1:1 to the module boundary.
 
 ```typescript
 // modules/orders/routes.ts
@@ -202,19 +197,13 @@ export default (async function ordersRoutes(app) {
 } satisfies RouteRegistrar);
 ```
 
-This gives agents a single repeatable shape: one file per module's routes, Zod schemas co-located with handlers, DI resolution explicit. No decorators, no base classes, no registration to remember.
+One file per module's routes, Zod schemas co-located with handlers, DI resolution explicit. No decorators, no base classes, no registration to remember.
 
 ---
 
-## Module Structure & Architectural Enforcement
+### Module Structure & Architectural Enforcement
 
-### Design Principle: Structural Constraints over Semantic Rules
-
-The architecture is designed so that every important constraint can be expressed as a **file-location rule** or an **import-path rule**. This is a deliberate design choice: ESLint with typescript-eslint can enforce structural conventions at edit-time through the LSP, giving agents the same instant feedback that more complex semantic analysis would provide.
-
-The trade-off is explicit: we give up the ability to write rules like "every class implementing interface X must have method Y" (which would require Roslyn-level semantic analysis). In exchange, we design the architecture so that equivalent guarantees come from the file system itself: "every module must have a `routes.ts` that default-exports a `RouteRegistrar`."
-
-### Canonical Module Layout
+#### Canonical Module Layout
 
 ```
 modules/
@@ -241,20 +230,12 @@ shared/
   middleware/              # cross-cutting Fastify hooks
 ```
 
-### ESLint Rules that Enforce Architecture
+#### ESLint Rules that Enforce Architecture
 
 These rules run via typescript-eslint's type-aware mode and surface as real-time diagnostics through the LSP. Agents see violations as red squiggles at edit-time.
 
-**1. Module isolation (no deep imports):**
-No file outside `modules/orders/` may import from anything except `modules/orders/index.ts`. All cross-module access goes through the barrel export.
-
-```jsonc
-// eslint rule: no-restricted-imports (per-module overrides)
-// or @nx/enforce-module-boundaries if using Nx
-```
-
-**2. Layer enforcement (dependency direction):**
-Files in `domain/` cannot import from `infrastructure/`. Files in `infrastructure/` cannot import from other modules' internals. The dependency arrow points inward: infrastructure → services → domain.
+1. **Module isolation (no deep imports):** No file outside `modules/orders/` may import from anything except `modules/orders/index.ts`. All cross-module access goes through the barrel export.
+2. **Layer enforcement (dependency direction):** Files in `domain/` cannot import from `infrastructure/`. The dependency arrow points inward: infrastructure → services → domain.
 
 ```jsonc
 // eslint rule: import/no-restricted-paths
@@ -266,47 +247,30 @@ Files in `domain/` cannot import from `infrastructure/`. Files in `infrastructur
 }
 ```
 
-**3. Export shape constraints:**
-Every `routes.ts` must default-export a value. Every `container.ts` must export a named function matching `register*Module`. These are AST-level checks that ESLint handles natively.
+3. **Export shape constraints:** Every `routes.ts` must default-export a value. Every `container.ts` must export a named function matching `register*Module`.
+4. **No `any` types anywhere:** `@typescript-eslint/no-explicit-any` as an error, not a warning.
+5. **No cross-module infrastructure access:** A module's `infrastructure/` directory is private to that module. Only `services/` within the same module can import from it.
 
-**4. No `any` types anywhere:**
-`@typescript-eslint/no-explicit-any` as an error, not a warning. The type system can only enforce boundaries if types are present everywhere.
+#### Enforcement Coverage
 
-**5. No cross-module infrastructure access:**
-A module's `infrastructure/` directory is private to that module. Only `services/` within the same module can import from it.
+**What structural enforcement covers (~60-70% of Roslyn-equivalent):** Module boundary isolation, layer dependency direction, public API surface control, type safety (`tsc` strict mode), naming and structural conventions, route and container file existence.
 
-### What This Enforcement Covers (~60-70% of Roslyn-equivalent)
-
-- Module boundary isolation (import-level)
-- Layer dependency direction (import-level)
-- Public API surface control (barrel export enforcement)
-- Type safety (tsc strict mode)
-- Naming and structural conventions (AST-level)
-- Route and container file existence (CI lint step)
-
-### What Falls to Tests and Human Review (~30-40%)
-
-- DI graph completeness (does every service resolve at runtime?) → integration test that boots the container
-- Cross-module semantic consistency → BDD scenarios that exercise module interactions
-- Correct handler behavior → standard unit and integration tests
-- Business logic correctness → always requires human judgment regardless of language
+**What falls to tests and human review (~30-40%):** DI graph completeness (integration test that boots the container), cross-module semantic consistency (BDD scenarios), correct handler behavior (unit/integration tests), business logic correctness (always requires human judgment).
 
 ---
 
-## Testing Strategy
+### Testing Strategy
 
 The testing philosophy is consistent across the entire stack. One framework (Vitest) for unit, component, and integration tests. Playwright for e2e.
 
-### Code-First BDD — Vitest
+#### Code-First BDD — Vitest
 
 Code-first BDD over Gherkin for the following reasons:
 
-- **Compile-time feedback beats runtime surprises.** In Gherkin, the binding between a step and code is string matching. If an agent renames something or changes wording, it can silently create an unbound step that only fails at runtime. In code-first BDD, renames/refactors break at compile time, which agents can repair deterministically.
-- **Refactoring is mechanically safer.** Agents refactor aggressively (naming, extracted helpers, moved modules). Code-first stays inside TypeScript tooling — the compiler enforces correctness. Gherkin adds a second language layer with weaker tooling guarantees.
-- **Less surface area for brittle conventions.** Gherkin stacks tend to accumulate step regexes, shared step libraries, ambiguous matches, duplicated phrases, etc. AI agents can create those accidentally because it "looks DRY".
-- **Easier to keep the scenario layer thin.** With code-first you can enforce: scenario = orchestration, reusing _typed_ drivers/fixtures (API client, domain harness, UI page objects). That's the shape you want for agent-generated tests.
-
-**BDD pattern for backend tests:**
+- **Compile-time feedback beats runtime surprises.** In Gherkin, the binding between a step and code is string matching. If an agent renames something, it can silently create an unbound step. In code-first BDD, renames break at compile time, which agents can repair deterministically.
+- **Refactoring is mechanically safer.** Agents refactor aggressively. Code-first stays inside TypeScript tooling — the compiler enforces correctness.
+- **Less surface area for brittle conventions.** Gherkin stacks accumulate step regexes, shared step libraries, ambiguous matches. Agents create those accidentally because it "looks DRY".
+- **Easier to keep the scenario layer thin.** Scenario = orchestration, reusing typed drivers/fixtures.
 
 ```typescript
 describe("Order creation", () => {
@@ -333,36 +297,19 @@ describe("Order creation", () => {
 });
 ```
 
-### Test Runner — Vitest
+#### Why Vitest
 
-**Why Vitest over Bun's built-in test runner?**
+**Over Bun's built-in test runner:** Test isolation by default (Bun leaks mocks between suites), better async test performance, feature completeness (fake timers, browser mode, sharding), and Vue ecosystem integration (shares Vite's config).
 
-Bun ships its own test runner that is extremely fast for synchronous tests (~11x faster than Vitest). However, for this template, Vitest is the better choice:
-
-- **Test isolation by default.** Bun's test runner does not isolate test suites — mocks from one suite leak into the next. In an agent-driven workflow where many tests with varying mock configurations are generated rapidly, this causes hard-to-diagnose failures. Vitest isolates by default.
-- **Async test performance.** Most real-world tests (hitting databases, APIs, validating responses) are async. Bun's test runner is single-threaded for async work and can be dramatically slower than Vitest on async-heavy suites.
-- **Feature completeness.** Vitest has mature support for fake timers, browser mode, IDE integrations, type testing, and sharding. Bun's test runner is still catching up on several of these.
-- **Vue ecosystem integration.** Vitest shares Vite's config, aliases, and plugin pipeline. Component tests for Vue work seamlessly without extra setup.
-
-**Why Vitest over Jest?**
-
-- **Native TypeScript and ESM support.** No transpilation config, no `ts-jest`, no `babel-jest`. Agents don't need to debug build tooling — it just works.
-- **Same config as Vite.** Frontend and backend share the same build tooling mental model. One less thing for agents to misconfigure.
-- **Fast watch mode with HMR-like re-execution.** Tight feedback loop for agent-driven test/fix cycles.
-- **First-class `workspace` support.** Run backend and frontend test suites from a single command with shared configuration and independent scoping.
+**Over Jest:** Native TypeScript and ESM support (no transpilation config), same config as Vite, fast watch mode with HMR-like re-execution, first-class workspace support.
 
 Note: Vitest runs on Bun's runtime, getting Bun's fast startup and TypeScript execution. The combination gives you Vitest's mature test features with Bun's runtime speed.
 
-### Property-Based Testing — fast-check
+#### Property-Based Testing — fast-check
 
-fast-check is the standard PBT library for the TypeScript ecosystem:
-
-- **Most mature and widely used PBT library in JavaScript/TypeScript.** Stable behaviour, lots of examples in the wild, fewer ecosystem gotchas.
-- **Excellent Vitest integration.** `@fast-check/vitest` lets you write properties that look like normal test methods and run in the existing `vitest` pipeline — reducing bespoke wiring (a common source of agent mistakes).
-- **Low boilerplate for properties.** A natural API that agents can generate consistently and refactor safely (no custom DSL required).
-- **Good shrinking and actionable counterexamples.** When a property fails, fast-check typically shrinks to a small failing input, making the agent loop (fix code → rerun) fast and deterministic.
-
-**PBT pattern:**
+- Most mature PBT library in the TypeScript ecosystem. Stable, well-documented, fewer ecosystem gotchas.
+- Excellent Vitest integration via `@fast-check/vitest` — properties look like normal test methods.
+- Good shrinking and actionable counterexamples, making the agent loop (fix code → rerun) fast and deterministic.
 
 ```typescript
 import { test, fc } from "@fast-check/vitest";
@@ -382,57 +329,50 @@ test.prop([fc.string({ minLength: 1 }), fc.integer({ min: 1 })])(
 );
 ```
 
-### E2E — Playwright Test
+#### E2E — Playwright Test
 
 Playwright Test for end-to-end testing. Exercises the full application as a single black box: user clicks, sees results.
 
-### Black-Box Testing Model
+#### Black-Box Testing Model
 
 All tests — e2e, component, and unit — are treated as **black-box tests at different scales**. The system is one large black box; component and unit tests simply split it into smaller black boxes, each tested through its public interface.
 
-- **E2e tests** exercise the full application as a single black box (user clicks, sees results).
-- **Component tests** exercise an isolated component as a smaller black box — rendered in isolation, interacted with through its public API (props, events, slots, rendered output). Internal implementation details (refs, internal state, private methods) are never asserted on.
-- **Unit tests** exercise a single function or composable as the smallest black box — inputs in, outputs out.
+- **E2E tests** exercise the full application (user clicks, sees results).
+- **Component tests** exercise an isolated component (props, events, slots, rendered output — never internal state).
+- **Unit tests** exercise a single function or composable (inputs in, outputs out).
 
-This framing keeps every test level focused on **behaviour, not implementation**, which means agents can refactor internals freely without breaking tests. It also gives agents a single mental model to apply everywhere: _"what goes in, what comes out, what side effects are visible?"_
+This framing keeps every test level focused on **behaviour, not implementation**, which means agents can refactor internals freely without breaking tests.
 
 ---
 
-## Static Analysis
+### Static Analysis
 
-### TypeScript Compiler — The Hard Gate
+#### TypeScript Compiler — The Hard Gate
 
-- **`tsc --noEmit` with strict mode.** The type system is the primary enforcement layer. All strict flags enabled: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
+- `tsc --noEmit` with strict mode. All strict flags enabled: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
 - Types are not optional. No `any` escapes. Every function boundary, every module contract, every API schema is typed.
-- TypeScript's structural type system means Zod schemas and domain types compose naturally — no separate "runtime types vs compile-time types" problem.
+- Zod schemas and domain types compose naturally via structural typing — no separate "runtime types vs compile-time types" problem.
 
-### ESLint — Architectural Enforcement
+#### ESLint — Architectural Enforcement
 
-- **typescript-eslint in type-aware mode.** Access to the full type checker enables rules that go beyond syntax — checking import paths against type information, enforcing return types, validating generic constraints.
-- **Custom rules for architectural conventions.** Module boundary isolation, layer dependency direction, export shape requirements — all enforced as ESLint errors that surface through the LSP at edit-time.
-- **`eslint-plugin-import` for dependency graph rules.** `no-restricted-paths` and `no-cycle` prevent structural violations before they compile.
+- typescript-eslint in type-aware mode for rules that go beyond syntax.
+- Custom rules for architectural conventions (module boundaries, layer direction, export shapes).
+- `eslint-plugin-import` for dependency graph rules (`no-restricted-paths`, `no-cycle`).
 
-### CI Verification
+#### CI Verification
 
-- **Module completeness check.** A simple CI script verifies that every directory under `modules/` contains the required files: `index.ts`, `routes.ts`, `container.ts`. This catches what ESLint can't — missing files rather than wrong imports.
-- **DI container boot test.** An integration test that instantiates the full DI container and resolves every registered service, catching missing registrations that no static analysis can detect.
-
----
-
-## Frontend Architecture
-
-### Monorepo + Modular UI
-
-- One repo, one build pipeline, one deployment (per environment).
-- Strong module boundaries inside the app (feature folders / domains).
-- Shared **design system + component library** (versioned in-repo).
-- Optional: split into multiple apps (MPA) only if routes are truly independent.
-
-This gives you most benefits people _want_ from microfrontends (team velocity, code ownership, reuse) without the runtime and operational tax.
+- **Module completeness check:** CI script verifies every directory under `modules/` contains required files (`index.ts`, `routes.ts`, `container.ts`).
+- **DI container boot test:** Integration test that instantiates the full DI container and resolves every registered service.
 
 ---
 
-## Development Process
+### Frontend Architecture
+
+One repo, one build pipeline, one deployment (per environment). Strong module boundaries inside the app (feature folders / domains). Shared design system and component library (versioned in-repo). Optional: split into multiple apps (MPA) only if routes are truly independent.
+
+This gives you the benefits people want from microfrontends (team velocity, code ownership, reuse) without the runtime and operational tax.
+
+---
 
 ### Agent Feedback Loop
 
@@ -440,6 +380,392 @@ The stack is designed to give agents **three layers of feedback**, each catching
 
 1. **Type checker + ESLint (instant, at edit-time via LSP).** Catches type errors, import violations, structural convention breaches. Agent sees red squiggles immediately and can self-correct.
 2. **Tests (seconds, on save or on demand).** Catches behavioral errors, DI resolution failures, integration issues. Agent runs tests after each change and iterates.
-3. **Human review (asynchronous).** Catches business logic correctness, security implications, and genuinely subjective design decisions — the things no static tool can validate.
+3. **Human review (asynchronous).** Catches business logic correctness, security implications, and genuinely subjective design decisions.
 
-Each layer is deterministic except the last. The goal is to push as much validation as possible into layers 1 and 2, so that layer 3 (human review) is only needed for decisions that require human judgment — not for catching structural drift that a linter could have prevented.
+Each layer is deterministic except the last. The goal is to push as much validation as possible into layers 1 and 2, so that layer 3 (human review) is only needed for decisions that require human judgment.
+
+---
+
+## Part II: The Orchestrator
+
+With the stack providing deterministic signals, the orchestrator defines how work flows from idea to merged code. Three phases, each with explicit gates.
+
+---
+
+### Phase 1: PLAN
+
+**Objective**: Converge on a concrete, executable plan through iterative refinement.
+
+**Mode**: Conversational loop — agent asks, researches, proposes; user refines. Repeat until approved.
+
+Within the loop, the agent naturally moves through these concerns (not rigid sub-phases):
+
+1. **Understand** — Ask questions until the problem is clear. Goals, constraints, edge cases, tech preferences.
+2. **Research** (optional, skippable) — Investigate technologies, patterns, similar implementations. Spawn parallel research agents if needed.
+3. **Specify** — Extract requirements (functional + non-functional), define scope (v1 / v2 / out of scope), write BDD scenarios and domain invariants.
+4. **Resolve ambiguity** — Surface gray areas, capture user preferences on implementation details (UX, error handling, API design, architecture decisions).
+5. **Structure** — Break into atomic tasks with execution order, define file structure (following the canonical module layout), identify dependencies between tasks.
+
+#### Plan Checker Loop
+
+Before presenting the plan to the user, an automated checker agent validates:
+
+- Every requirement is covered by at least one task
+- Tasks have clear acceptance criteria and verification commands
+- Dependencies between tasks are acyclic and complete
+- No task is too large (heuristic: >N files or >M estimated lines)
+- BDD scenarios exist for all behavioral requirements
+- Tasks reference files that conform to the canonical module layout
+
+If validation fails, the planning agent revises and re-submits. This loop runs until the checker passes — only then does the plan go to the user for review.
+
+```
+Agent proposes plan
+  └→ Checker validates against requirements
+       └→ FAIL → Agent revises → re-check
+       └→ PASS → Visualize → Present to user
+            └→ User refines → Agent updates → re-check
+            └→ User approves → advance to EXECUTE
+```
+
+#### Plan Visualization
+
+The approved plan is rendered as a workflow visualization (DAG) showing tasks as nodes, dependencies as edges, parallel execution waves, and current progress during execution.
+
+The output is a single approved artifact — the **Plan** — not five separate documents.
+
+**Plan Schema:**
+
+```yaml
+Plan:
+  metadata:
+    project: string
+    created: datetime
+    approved: boolean
+  context:
+    goals: string[]
+    constraints: string[]
+    tech_decisions: Record<string, string>   # e.g. { "auth": "jose over jsonwebtoken" }
+    architecture: modulith                    # always modulith for Forge projects
+  tasks:
+    - id: string
+      name: string
+      description: string
+      files: string[]                         # files to create/modify (must follow canonical layout)
+      dependencies: string[]                  # task IDs this depends on
+      tests:
+        bdd_scenarios: string[]               # code-first BDD scenario descriptions
+        property_invariants: string[]         # fast-check property descriptions
+        contract_tests: string[]              # only if task involves adapters
+      acceptance_criteria: string[]
+      verification_command: string            # how to prove it works
+```
+
+**Gate**: User explicitly approves the plan. No implicit approval, no auto-advance.
+
+**Artifacts**: `PLAN.md` (or structured format), research notes if applicable.
+
+---
+
+### Phase 2: EXECUTE
+
+**Objective**: Implement the plan task by task with full test coverage.
+
+**Key constraint**: Fresh context per task. No accumulated context rot. Each task gets a clean agent with only the plan and relevant codebase loaded.
+
+#### Per-Task Cycle
+
+For each task in the plan (respecting dependency order):
+
+```
+SPEC  →  IMPLEMENT  →  REFACTOR  →  DOCUMENT  →  COMMIT
+```
+
+##### Step 1: SPEC (Red)
+
+Write failing tests before any implementation code.
+
+- **Code-first BDD scenarios** — Behavioral specifications from the plan, written as Vitest `describe`/`it` blocks with Given/When/Then comments
+- **Property tests** — Domain invariants via fast-check that must always hold
+- **Unit test shells** — Expected interfaces and behaviors
+
+**Gate**: Tests compile/parse (TypeScript, `tsc --noEmit` passes). All tests RED (failing). If any test passes before implementation, the test is wrong or trivial — fix it.
+
+##### Step 2: IMPLEMENT (Green)
+
+Write the minimum code to pass all tests, following the modulith structure.
+
+- Domain logic first (pure business rules in `domain/`, no external imports)
+- Ports (technology-agnostic interfaces in `domain/types.ts`)
+- Adapters (real implementations in `infrastructure/`)
+- Services (orchestration in `services/`)
+- Fakes (test implementations of ports, for use in domain tests)
+
+**Architecture rules** (enforced at gate by ESLint + `tsc`):
+
+- Domain NEVER imports from infrastructure (ESLint `import/no-restricted-paths`)
+- Domain NEVER imports external libraries (except shared types)
+- All dependencies point inward
+- No `any` types (`@typescript-eslint/no-explicit-any`)
+- Use Fakes for domain testing, Mocks only at adapter boundaries
+- All Zod schemas co-located with their routes or domain types
+
+**Gate**: All tests GREEN. `tsc --noEmit` passes. ESLint passes. No warnings.
+
+##### Step 3: REFACTOR
+
+Clean up without changing behavior.
+
+- Remove duplication
+- Improve naming
+- Enforce architecture constraints (verify no domain→adapter imports)
+- Simplify complex logic
+- Ensure barrel exports (`index.ts`) expose only the public API
+
+**Gate**: All tests still GREEN. No regressions. Architecture rules still hold. ESLint clean.
+
+##### Step 4: DOCUMENT
+
+Generate documentation while implementation is fresh in context.
+
+- Inline code documentation (doc comments on public interfaces)
+- API documentation (if task exposes endpoints — Zod schemas serve as living docs)
+- Decision records (why, not just what — captured in `decisions.md`)
+- Update any existing docs affected by this task
+
+**Gate**: Documentation matches implementation (public methods have docs, API endpoints are documented, decision log updated).
+
+##### Step 5: COMMIT
+
+- Atomic commit for this task only
+- Commit message follows convention: `type(scope): description`
+- Push to remote after commit
+
+**Gate**: Commit is clean (no untracked files, no partial changes). Push succeeds.
+
+#### Execution Modes
+
+- **Sequential**: Tasks execute in dependency order, one at a time
+- **Parallel** (where supported): Independent tasks can run in parallel waves, each in its own fresh context
+
+#### Quality Gates Summary
+
+| Gate | When | What it checks |
+|------|------|----------------|
+| `gate:spec` | After writing tests | Tests compile (`tsc`), all failing |
+| `gate:green` | After implementation | All tests pass, `tsc` clean, ESLint clean |
+| `gate:refactor` | After cleanup | Tests still pass, architecture rules hold |
+| `gate:docs` | After documentation | Public interfaces documented |
+| `gate:commit` | Before commit | Clean working tree, all checks pass |
+
+---
+
+### Phase 3: VERIFY
+
+**Objective**: Validate the complete implementation across task boundaries.
+
+This phase runs once after all tasks are executed, covering concerns that span multiple tasks.
+
+#### Automated Verification
+
+1. **Full test suite** — All property tests, BDD scenarios, unit tests pass (`bun run test`)
+2. **Type check** — `tsc --noEmit` across entire codebase
+3. **Lint** — ESLint with architectural rules across entire codebase
+4. **Module completeness** — CI script verifies every module has required files
+5. **DI container boot** — Integration test resolves every registered service
+6. **Contract tests** — Fakes match real adapter implementations
+7. **Integration tests** — Components work together correctly
+8. **E2E tests** — Critical user paths via Playwright
+9. **Security scan** — No known vulnerabilities, secrets, or unsafe patterns
+10. **Architecture audit** — Dependency rules hold across entire codebase (`no-cycle`, `no-restricted-paths`)
+
+#### User Acceptance Testing (UAT)
+
+Agent extracts testable deliverables from the plan and walks the user through them:
+
+- Present each deliverable one at a time
+- User confirms pass/fail
+- If failures: agent diagnoses root cause, creates fix tasks, loops back to EXECUTE
+
+#### Finalize
+
+1. Generate/update project documentation
+2. Update decision log
+3. Create Merge Request (auto-generated description from plan + task summaries)
+4. Generate execution summary with logs
+
+**Gate**: All automated checks pass AND user approves UAT.
+
+---
+
+## Logging
+
+Structured logs at three levels:
+
+| Level | What's captured |
+|-------|----------------|
+| **Plan** | Questions asked, research findings, plan iterations, final approved plan |
+| **Task** | Test results per step, gate pass/fail, timing, files changed |
+| **Step** | Detailed agent actions, commands run, outputs |
+
+Logs persist across sessions for debugging and auditability.
+
+---
+
+## Configuration
+
+```yaml
+config:
+  models:
+    planning: opus          # Model for the planning loop
+    execution: sonnet       # Model for per-task execution
+    verification: sonnet    # Model for verification phase
+
+  execution:
+    parallel: true          # Allow parallel task execution
+    fresh_context: true     # New agent session per task (always true)
+    max_retries_per_task: 3 # Retries before asking the user
+
+  git:
+    commit_per_task: true
+    push_per_task: true
+    create_mr: true
+    remote: origin
+    mr:
+      target_branch: main
+      auto_create: true
+      description_from: plan+summaries
+    provider: gitlab        # gitlab | github
+
+  quality:
+    architecture: modulith          # Architecture style to enforce
+    require_bdd: true               # BDD scenarios mandatory per task
+    require_property_tests: true    # Property tests mandatory for domain logic
+    require_contract_tests: true    # Contract tests mandatory for adapters
+    security_scan: true             # Run security scan in verify phase
+
+  workflow:
+    research: true
+    skip_research_flag: --skip-research
+
+  archival:
+    keep_plan_text: true            # Archive text-only plan after execution
+    delete_transitive_data: true    # Delete checker state, DAG state, etc.
+
+  ide:
+    open_diff_after_commit: false
+    editor: vscode          # vscode | cursor | none
+```
+
+---
+
+## Automation Model
+
+Once a plan is approved, execution is fully automated:
+
+```
+User approves plan
+  └→ For each task (respecting dependencies):
+       └→ Spawn fresh agent session (local, clean prompt)
+            └→ Spec → Implement → Refactor → Document → Commit
+            └→ If any gate fails → retry (up to max_retries_per_task)
+                 └→ All retries exhausted → pause, ask user
+  └→ Verify phase runs
+       └→ Automated checks (tsc, ESLint, tests, DI boot, e2e, security)
+       └→ UAT (user interaction required)
+  └→ Archive plan text, delete transitive data
+  └→ Create MR
+```
+
+**User touchpoints:**
+
+- **Plan phase**: Active participation (approve/refine loop)
+- **Execute phase**: Passive observation (can pause/adjust)
+- **Verify phase**: UAT confirmation
+
+---
+
+## User Interface
+
+### Plan Refinement
+
+During the PLAN phase, the user interacts through a conversational interface: see the current state of the plan, refine requirements iteratively, view the plan visualization (DAG) before approving, approve/reject/request changes to specific tasks.
+
+### Execution Monitoring
+
+During EXECUTE, the user has a real-time dashboard showing: which task is currently running, current step (Spec / Implement / Refactor / Document / Commit), gate pass/fail status, diff preview, ability to **pause** execution between tasks, ability to **adjust** the remaining plan without restarting.
+
+### IDE Integration
+
+Open diffs in VS Code (or configured editor) after each task commit. Allow the user to review changes before the next task begins (optional, configurable).
+
+---
+
+## Infrastructure & Tooling
+
+### Execution Runtime
+
+Development is local. The agent (Claude Code or equivalent) runs against the local filesystem and toolchain directly.
+
+| Concern | Decision | Notes |
+|---------|----------|-------|
+| **Agent runs** | Local process | No container isolation during development |
+| **Fresh context** | New agent session per task | Clean prompt, not a new container |
+| **CI / Verification** | Docker container | Reproducible environment for tests, lint, type check |
+| **Git credentials** | Local git config | SSH keys or credential helper, already configured |
+| **Tool access** | Bun, tsc, ESLint, Vitest, Playwright | Must be installed locally; mirrored in CI image |
+
+### CI Container
+
+A single Docker image provides the reproducible environment for CI. It includes the full toolchain (Bun, Node.js compatibility layer, Playwright browsers) and runs the same verification commands that agents run locally. What passes locally must pass in CI.
+
+---
+
+## Design Decisions
+
+### Execution Environment
+
+**Development happens locally.** Agents (Claude Code or equivalent) run against the local filesystem and toolchain. There is no container-per-task isolation during development — the "fresh context" constraint is achieved by spawning a new agent session with a clean prompt, not by spinning up a new container.
+
+**CI runs in a container.** A Docker image provides the reproducible environment for tests, linting, type checking, and security scans. This is the same image used by the MR pipeline — what passes locally must pass in CI.
+
+**Agent isolation (open problem):** Claude Code currently requires either explicit user approval per action or "dangerous mode" (no approval). Neither is ideal for automated execution. A better isolation strategy is needed — one that lets agents execute within a sandboxed scope (e.g., restricted to the project directory, limited to predefined commands) without blanket dangerous mode. This is a tooling gap to be resolved as agent runtimes mature.
+
+### Task Failure Handling
+
+If a task fails after implementation, the agent retries up to a configurable number of times (default: 3). If all retries are exhausted, execution pauses and the user is asked how to proceed — skip the task, adjust the plan, or abort.
+
+```yaml
+config:
+  execution:
+    max_retries_per_task: 3   # retries before asking the user
+```
+
+### Plan Archival
+
+Plans are not versioned. After execution completes (or is abandoned), the text-only portion of the plan is archived for reference. All transitive data generated during plan execution (checker state, intermediate validation results, DAG execution state) is deleted. The archived plan serves as a historical record, not a replayable artifact.
+
+### Scope Boundaries
+
+The following are explicitly **out of scope** for Forge:
+
+- **Multi-repo tasks.** This is a monorepo-first approach. Cross-repository coordination is rare and handled manually when it arises.
+- **Cost management / token budgets.** No built-in cost tracking or limits. Fresh context per task is the default; optimizing token spend is a future concern.
+- **Research caching across agent sessions.** In V1, research findings from the planning phase are not automatically available to execution agents. If needed, relevant findings should be captured in the plan itself. This is a future enhancement.
+
+### Project-Specific Decisions
+
+The framework deliberately does **not** prescribe choices for:
+
+- **Database layer** — depends on the project (PostgreSQL, SQLite, etc.)
+- **Auth / session management** — depends on the project (JWT, sessions, OAuth, etc.)
+
+These are captured as `tech_decisions` in the plan's context during the PLAN phase, on a per-project basis.
+
+### Build Orchestration
+
+Bun scripts + Vitest workspaces are sufficient. No additional monorepo tooling (Nx, Turborepo) is required. If build orchestration becomes a bottleneck at scale, this can be revisited.
+
+## Open Questions
+
+1. **Agent isolation strategy** — How do we give agents freedom to execute within a project without requiring dangerous mode or per-action approval? This likely requires tooling improvements (scoped permissions, command allowlists, project-level sandboxing) that don't exist yet.
