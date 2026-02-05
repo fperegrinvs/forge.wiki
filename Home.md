@@ -15,7 +15,7 @@ Together they form a closed loop: the stack provides the signals, the orchestrat
 
 ### References
 
-- [SPARC Methodology](https://gitlab.agodadev.io/lstern/claude-sparc) (original inspiration)
+- [Claude Flow](https://github.com/ruvnet/claude-flow) (original inspiration)
 - [Get Shit Done (GSD)](https://github.com/glittercowboy/get-shit-done)
 
 ---
