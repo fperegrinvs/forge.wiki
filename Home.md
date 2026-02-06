@@ -13,10 +13,24 @@ Forge has two complementary halves:
 
 Together they form a closed loop: the stack provides the signals, the orchestrator enforces the discipline.
 
+## Evidence & Claim Policy
+
+This document is a v1 normative specification. Claims must be auditable:
+
+- Numeric benchmark or performance claims MUST include a citation token in Markdown reference style (for example, `[example-benchmark]`).
+- Acquisition or company-status claims MUST include both a concrete date and a citation token.
+- If a claim has no citation, it MUST be phrased as qualitative guidance (not as a quantified fact).
+- Placeholder citations are acceptable during drafting, but they MUST be replaced before final publication.
+
 ### References
 
 - [Claude Flow](https://github.com/ruvnet/claude-flow) (original inspiration)
 - [Get Shit Done (GSD)](https://github.com/glittercowboy/get-shit-done)
+
+[ts-bench]: TODO: Add source URL + accessed date for TypeScript benchmark claim.
+[bun-acq-2025]: TODO: Add source URL + accessed date for Bun acquisition/status claim (December 2025).
+[bun-install-speed]: TODO: Add source URL + accessed date for Bun package installation speed comparison.
+[bun-runtime-speed]: TODO: Add source URL + accessed date for Bun script/cold-start speed comparison.
 
 ---
 
@@ -25,7 +39,7 @@ Together they form a closed loop: the stack provides the signals, the orchestrat
 ```
 PLAN      →  Iterative loop until user approves
 EXECUTE   →  Per task, fresh context, TDD cycle
-VERIFY    →  Cross-cutting validation, UAT, MR
+VERIFY    →  Cross-cutting validation, UAT, PR
 ```
 
 ---
@@ -50,7 +64,7 @@ Module isolation is enforced through **directory conventions and import rules**,
 
 | Layer | Technology |
 |---|---|
-| Runtime | Bun (latest stable) |
+| Runtime | Bun (>=1.x, pinned by lockfile in each project) |
 | Backend | TypeScript on Bun |
 | Backend API | Fastify |
 | Backend DI | awilix |
@@ -69,17 +83,17 @@ Module isolation is enforced through **directory conventions and import rules**,
 
 #### Why TypeScript (Full Stack)
 
-- **Highest LLM generation quality among typed languages.** Scaling-law research shows TypeScript achieves near-Python benchmark performance (~81%) while providing real type safety — a combination no other typed language matches.
+- **Strong model performance with static typing.** Published benchmark summaries indicate TypeScript can be competitive with Python while preserving type safety. [ts-bench]
 - **One language across the entire stack.** Frontend and backend share types, validation schemas, and domain models with zero translation layer. Agents never context-switch between language ecosystems.
-- **Massive effective training corpus.** TypeScript drafts off JavaScript's position as the most-used language on GitHub. LLMs have seen millions of real-world TypeScript patterns, producing fewer hallucinated APIs and more idiomatic code.
-- **Favorable scaling trajectory.** Unlike compiled languages whose LLM performance plateaus early, TypeScript continues to benefit aggressively from larger models and more training data — the gap will widen in our favor with each model generation.
+- **Large effective training corpus.** TypeScript benefits from JavaScript ecosystem breadth, which generally improves generated code reliability for common patterns.
+- **Favorable practical trajectory.** As model quality improves, TypeScript remains a strong default because it combines broad ecosystem familiarity with compile-time guardrails.
 - **Architecture enforcement by design.** By encoding architectural rules as file-location conventions and import-path constraints, the type system and ESLint enforce module boundaries at edit-time — no custom compiler plugins required.
 
 #### Why Bun
 
-- **Anthropic-backed, long-term stability.** Bun was acquired by Anthropic in December 2025. Claude Code ships as a Bun executable — if Bun breaks, Claude Code breaks. This gives Bun stronger long-term backing than most open-source runtimes.
+- **Active backing and ecosystem momentum.** Reports indicate Bun was acquired by Anthropic in December 2025, which may improve long-term support signals. [bun-acq-2025]
 - **Native TypeScript execution.** No transpilation step, no `ts-node`, no build config. Write `.ts`, run it. One less tool for agents to misconfigure.
-- **Dramatically faster tooling.** Package installs are 10–30x faster than npm. Script execution and cold starts are 5–8x faster than Node.js. These gains compound in agent workflows where installs and restarts happen frequently.
+- **Fast tooling in common workflows.** Public comparisons often show materially faster package installs and startup for Bun in many workloads. [bun-install-speed] [bun-runtime-speed]
 - **Node.js compatibility.** Bun aims for drop-in Node.js API compatibility. Fastify, Vitest, and the npm ecosystem run on Bun without changes. If a compatibility edge case surfaces, falling back to Node.js for that specific task is always an option.
 - **All-in-one binary.** Runtime, package manager, bundler, and test runner in a single install. Fewer tools to install, fewer version mismatches, simpler CI setup.
 
@@ -90,7 +104,7 @@ Module isolation is enforced through **directory conventions and import rules**,
 - **Plugin system is the module system.** Fastify's encapsulated plugin architecture maps directly to modulith boundaries. Plugins can't see each other's internal registrations unless explicitly shared — module isolation is a framework feature, not a convention to enforce.
 - **First-class TypeScript support.** Full type inference for routes, request/reply schemas, and plugin decorations. Agents get type errors at edit-time when handler signatures don't match route schemas.
 - **Schema-based validation with Zod.** Via `fastify-type-provider-zod`, request/response validation and TypeScript types derive from the same Zod schema — single source of truth, zero drift between runtime validation and compile-time types.
-- **High representation in training data.** Second most popular server framework in the Node.js/Bun ecosystem, well-documented, with patterns agents generate reliably.
+- **High representation in training data.** Fastify is well-documented and widely used in the Node.js/Bun ecosystem, with patterns agents generate reliably.
 
 #### Why Vue.js + Vuetify
 
@@ -413,7 +427,7 @@ Before presenting the plan to the user, an automated checker agent validates:
 - Every requirement is covered by at least one task
 - Tasks have clear acceptance criteria and verification commands
 - Dependencies between tasks are acyclic and complete
-- No task is too large (heuristic: >N files or >M estimated lines)
+- No task exceeds default size limits (`max_files_per_task: 8`, `max_estimated_lines_per_task: 400`) unless explicitly justified in the plan
 - BDD scenarios exist for all behavioral requirements
 - Tasks reference files that conform to the canonical module layout
 
@@ -441,6 +455,8 @@ Plan:
   metadata:
     project: string
     created: datetime
+    last_updated: datetime
+    spec_version: string
     approved: boolean
   context:
     goals: string[]
@@ -550,13 +566,14 @@ Generate documentation while implementation is fresh in context.
 
 #### Quality Gates Summary
 
-| Gate | When | What it checks |
-|------|------|----------------|
-| `gate:spec` | After writing tests | Tests compile (`tsc`), all failing |
-| `gate:green` | After implementation | All tests pass, `tsc` clean, ESLint clean |
-| `gate:refactor` | After cleanup | Tests still pass, architecture rules hold |
-| `gate:docs` | After documentation | Public interfaces documented |
-| `gate:commit` | Before commit | Clean working tree, all checks pass |
+| Gate | When | What it checks | Canonical command |
+|------|------|----------------|-------------------|
+| `gate:spec` | After writing tests | Tests compile (`tsc`), all failing | `bun run typecheck && bun run test -- --runInBand --passWithNoTests=false` |
+| `gate:green` | After implementation | All tests pass, `tsc` clean, ESLint clean | `bun run test && bun run typecheck && bun run lint` |
+| `gate:refactor` | After cleanup | Tests still pass, architecture rules hold | `bun run test && bun run typecheck && bun run lint` |
+| `gate:docs` | After documentation | Public interfaces documented | `bun run docs:check` |
+| `gate:commit` | Before commit | Clean working tree, all checks pass | `git status --porcelain` |
+| `gate:verify` | End-to-end verification | Full verification suite passes | `bun run test && bun run typecheck && bun run lint && bun run test:e2e && bun run security:scan` |
 
 ---
 
@@ -591,7 +608,7 @@ Agent extracts testable deliverables from the plan and walks the user through th
 
 1. Generate/update project documentation
 2. Update decision log
-3. Create Merge Request (auto-generated description from plan + task summaries)
+3. Create Pull Request (auto-generated description from plan + task summaries)
 4. Generate execution summary with logs
 
 **Gate**: All automated checks pass AND user approves UAT.
@@ -614,12 +631,38 @@ Logs persist across sessions for debugging and auditability.
 
 ## Configuration
 
+### Compatibility Floors
+
+| Tool | Minimum Supported Version |
+|------|---------------------------|
+| Bun | `>=1.x` |
+| TypeScript | `>=5.x` |
+| Vue | `>=3.5` |
+| Fastify | `>=5.x` |
+| Vitest | `>=2.x` |
+| Playwright | `>=1.x` |
+
+Exact versions are pinned by lockfile and CI image tags; these floors define minimum compatibility expectations.
+
 ```yaml
 config:
+  versions:
+    bun: ">=1.x"
+    typescript: ">=5.x"
+    vue: ">=3.5"
+    fastify: ">=5.x"
+    vitest: ">=2.x"
+    playwright: ">=1.x"
+
   models:
     planning: opus          # Model for the planning loop
     execution: sonnet       # Model for per-task execution
     verification: sonnet    # Model for verification phase
+
+  planning:
+    checker:
+      max_files_per_task: 8
+      max_estimated_lines_per_task: 400
 
   execution:
     parallel: true          # Allow parallel task execution
@@ -629,13 +672,13 @@ config:
   git:
     commit_per_task: true
     push_per_task: true
-    create_mr: true
+    create_pr: true
     remote: origin
-    mr:
+    pr:
       target_branch: main
       auto_create: true
       description_from: plan+summaries
-    provider: gitlab        # gitlab | github
+    provider: github        # github
 
   quality:
     architecture: modulith          # Architecture style to enforce
@@ -647,6 +690,14 @@ config:
   workflow:
     research: true
     skip_research_flag: --skip-research
+
+  commands:
+    gate_spec: "bun run typecheck && bun run test -- --runInBand --passWithNoTests=false"
+    gate_green: "bun run test && bun run typecheck && bun run lint"
+    gate_refactor: "bun run test && bun run typecheck && bun run lint"
+    gate_docs: "bun run docs:check"
+    gate_commit: "git status --porcelain"
+    verify: "bun run test && bun run typecheck && bun run lint && bun run test:e2e && bun run security:scan"
 
   archival:
     keep_plan_text: true            # Archive text-only plan after execution
@@ -674,7 +725,7 @@ User approves plan
        └→ Automated checks (tsc, ESLint, tests, DI boot, e2e, security)
        └→ UAT (user interaction required)
   └→ Archive plan text, delete transitive data
-  └→ Create MR
+  └→ Create PR
 ```
 
 **User touchpoints:**
@@ -727,9 +778,9 @@ A single Docker image provides the reproducible environment for CI. It includes 
 
 **Development happens locally.** Agents (Claude Code or equivalent) run against the local filesystem and toolchain. There is no container-per-task isolation during development — the "fresh context" constraint is achieved by spawning a new agent session with a clean prompt, not by spinning up a new container.
 
-**CI runs in a container.** A Docker image provides the reproducible environment for tests, linting, type checking, and security scans. This is the same image used by the MR pipeline — what passes locally must pass in CI.
+**CI runs in a container.** A Docker image provides the reproducible environment for tests, linting, type checking, and security scans. This is the same image used by the PR pipeline — what passes locally must pass in CI.
 
-**Agent isolation (open problem):** Claude Code currently requires either explicit user approval per action or "dangerous mode" (no approval). Neither is ideal for automated execution. A better isolation strategy is needed — one that lets agents execute within a sandboxed scope (e.g., restricted to the project directory, limited to predefined commands) without blanket dangerous mode. This is a tooling gap to be resolved as agent runtimes mature.
+**Agent isolation (v1 limitation):** Unattended execution in Forge v1 is supported only in host environments that provide scoped project-level permissions (for example command allowlists and directory sandboxing). Where that is unavailable, execution must run in supervised mode with explicit approvals. A portable cross-runtime standard remains open (see Open Questions).
 
 ### Task Failure Handling
 
@@ -768,4 +819,4 @@ Bun scripts + Vitest workspaces are sufficient. No additional monorepo tooling (
 
 ## Open Questions
 
-1. **Agent isolation strategy** — How do we give agents freedom to execute within a project without requiring dangerous mode or per-action approval? This likely requires tooling improvements (scoped permissions, command allowlists, project-level sandboxing) that don't exist yet.
+1. **Agent isolation strategy (v1 limitation)** — Forge v1 only supports unattended execution in host environments that provide scoped project-level permissions (for example command allowlists and directory sandboxing). The open question is which cross-runtime isolation standard should be adopted so this guarantee is portable without relying on blanket dangerous mode.
